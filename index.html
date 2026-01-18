@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🐟 Tidal Jump - One Input Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #87CEEB, #4A90E2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            border: 8px solid white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        #gameCanvas {
+            display: block;
+            background: linear-gradient(to bottom, #87CEEB, #4A90E2);
+        }
+
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            transition: opacity 0.3s;
+        }
+
+        .start-screen {
+            background: rgba(30, 58, 138, 0.9);
+        }
+
+        .game-over-screen {
+            background: rgba(127, 29, 29, 0.9);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        h1 {
+            font-size: 72px;
+            color: white;
+            margin-bottom: 20px;
+            animation: bounce 1s infinite;
+        }
+
+        h2 {
+            font-size: 64px;
+            color: white;
+            margin-bottom: 24px;
+        }
+
+        .subtitle {
+            font-size: 24px;
+            color: #BFDBFE;
+            margin-bottom: 30px;
+        }
+
+        .instructions {
+            font-size: 20px;
+            color: white;
+            text-align: center;
+            max-width: 500px;
+            margin-bottom: 30px;
+            line-height: 1.6;
+        }
+
+        .instructions p {
+            margin-bottom: 8px;
+        }
+
+        .instructions strong {
+            color: #FCD34D;
+        }
+
+        .btn {
+            font-size: 28px;
+            background: white;
+            color: #2563EB;
+            padding: 16px 48px;
+            border: none;
+            border-radius: 50px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn:hover {
+            background: #DBEAFE;
+            transform: scale(1.05);
+        }
+
+        .btn.retry {
+            color: #DC2626;
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            font-size: 48px;
+            font-weight: bold;
+            color: white;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        .high-score {
+            font-size: 32px;
+            color: #FCD34D;
+            margin-top: 24px;
+        }
+
+        .current-score {
+            font-size: 42px;
+            color: #FCD34D;
+            margin-bottom: 16px;
+        }
+
+        .sound-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: none;
+            padding: 12px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            transition: all 0.3s;
+            width: 48px;
+            height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .sound-toggle:hover {
+            background: #F3F4F6;
+        }
+
+        .info-text {
+            margin-top: 30px;
+            color: white;
+            font-size: 18px;
+            text-align: center;
+            max-width: 600px;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        @media (max-width: 850px) {
+            #gameCanvas {
+                width: 100vw;
+                height: auto;
+            }
+            h1 { font-size: 48px; }
+            h2 { font-size: 42px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+        
+        <!-- Start Screen -->
+        <div id="startScreen" class="overlay start-screen">
+            <h1>🐟 TIDAL JUMP</h1>
+            <p class="subtitle">Hold to charge, release to jump!</p>
+            <div class="instructions">
+                <p>🎮 <strong>Tap/Click:</strong> Quick small jump</p>
+                <p>⚡ <strong>Hold & Release:</strong> Charged jump</p>
+                <p>🌊 Navigate through the tidal waves!</p>
+            </div>
+            <button class="btn" onclick="startGame()">TAP TO START</button>
+            <p id="highScoreStart" class="high-score" style="display:none;">High Score: <span id="highScoreValue">0</span></p>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="overlay game-over-screen hidden">
+            <h2>WIPEOUT!</h2>
+            <p class="current-score">Score: <span id="finalScore">0</span></p>
+            <p class="high-score">High Score: <span id="highScoreFinal">0</span></p>
+            <button class="btn retry" onclick="startGame()">TAP TO RETRY</button>
+        </div>
+
+        <!-- Score Display -->
+        <div id="scoreDisplay" class="score-display hidden">0</div>
+
+        <!-- Sound Toggle -->
+        <button id="soundToggle" class="sound-toggle" onclick="toggleSound()">
+            <svg id="soundOn" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            </svg>
+            <svg id="soundOff" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:none;">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                <line x1="23" y1="9" x2="17" y2="15"></line>
+                <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+        </button>
+    </div>
+
+    <div class="info-text">
+        <p id="gameInfo">🌊 Guide your fish through the tidal waves using perfect timing!</p>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Game constants
+        const CANVAS_WIDTH = 800;
+        const CANVAS_HEIGHT = 600;
+        const FISH_SIZE = 40;
+        const GRAVITY = 0.4;
+        const MAX_CHARGE = 100;
+        const CHARGE_RATE = 4;
+
+        // Game state
+        let gameState = 'start'; // start, playing, gameOver
+        let score = 0;
+        let highScore = 0;
+        let fishY = 300;
+        let fishVelocity = 0;
+        let waves = [];
+        let particles = [];
+        let inputStartTime = null;
+        let chargeLevel = 0;
+        let soundEnabled = true;
+        let animationId = null;
+        let waveSpawnInterval = null;
+
+        // Sound effects
+        function playSound(type) {
+            if (!soundEnabled) return;
+            
+            const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            switch(type) {
+                case 'jump':
+                    oscillator.frequency.value = 400 + (chargeLevel * 5);
+                    gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.1);
+                    break;
+                case 'score':
+                    oscillator.frequency.value = 800;
+                    gainNode.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.15);
+                    break;
+                case 'gameOver':
+                    oscillator.frequency.value = 200;
+                    oscillator.type = 'sawtooth';
+                    gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                    oscillator.start(audioCtx.currentTime);
+                    oscillator.stop(audioCtx.currentTime + 0.5);
+                    break;
+            }
+        }
+
+        // Start game
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            fishY = 300;
+            fishVelocity = 0;
+            waves = [];
+            particles = [];
+            chargeLevel = 0;
+            inputStartTime = null;
+
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('scoreDisplay').classList.remove('hidden');
+            document.getElementById('gameInfo').textContent = '💡 Longer hold = Higher jump! Release at the right moment!';
+
+            // Start wave spawning
+            if (waveSpawnInterval) clearInterval(waveSpawnInterval);
+            waveSpawnInterval = setInterval(spawnWave, 2500);
+
+            // Start game loop
+            gameLoop();
+        }
+
+        // Spawn wave
+        function spawnWave() {
+            const gapSize = 220 + Math.random() * 100;
+            const gapY = 120 + Math.random() * (CANVAS_HEIGHT - 380);
+            
+            waves.push({
+                x: CANVAS_WIDTH,
+                gapY,
+                gapSize,
+                scored: false,
+                id: Math.random()
+            });
+        }
+
+        // Handle input
+        function handleInputStart(e) {
+            e.preventDefault();
+            if (gameState === 'playing') {
+                inputStartTime = Date.now();
+            }
+        }
+
+        function handleInputEnd(e) {
+            e.preventDefault();
+            if (gameState === 'playing' && inputStartTime) {
+                const jumpPower = Math.min(chargeLevel / 5, 20);
+                fishVelocity = -jumpPower;
+                playSound('jump');
+                
+                // Create splash particles
+                for (let i = 0; i < 8; i++) {
+                    particles.push({
+                        x: 100,
+                        y: fishY + FISH_SIZE / 2,
+                        vx: Math.random() * 4 - 2,
+                        vy: Math.random() * -4 - 2,
+                        life: 30
+                    });
+                }
+                
+                inputStartTime = null;
+                chargeLevel = 0;
+            }
+        }
+
+        // Input listeners
+        canvas.addEventListener('mousedown', handleInputStart);
+        canvas.addEventListener('mouseup', handleInputEnd);
+        canvas.addEventListener('touchstart', handleInputStart);
+        canvas.addEventListener('touchend', handleInputEnd);
+
+        // Toggle sound
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('soundOn').style.display = soundEnabled ? 'block' : 'none';
+            document.getElementById('soundOff').style.display = soundEnabled ? 'none' : 'block';
+        }
+
+        // Game loop
+        function gameLoop() {
+            if (gameState !== 'playing') return;
+
+            // Update charge level
+            if (inputStartTime) {
+                chargeLevel = Math.min(chargeLevel + CHARGE_RATE, MAX_CHARGE);
+            }
+
+            // Update fish physics
+            fishVelocity += GRAVITY;
+            fishY += fishVelocity;
+
+            // Check boundaries
+            if (fishY < 0 || fishY > CANVAS_HEIGHT - FISH_SIZE) {
+                endGame();
+                return;
+            }
+
+            // Update waves
+            waves = waves.map(wave => ({
+                ...wave,
+                x: wave.x - 2.5
+            })).filter(wave => wave.x > -100);
+
+            // Check collisions and scoring
+            waves.forEach(wave => {
+                const fishLeft = 100;
+                const fishRight = 100 + FISH_SIZE;
+                const fishTop = fishY;
+                const fishBottom = fishY + FISH_SIZE;
+                
+                const waveLeft = wave.x;
+                const waveRight = wave.x + 80;
+                const waveTopGap = wave.gapY;
+                const waveBottomGap = wave.gapY + wave.gapSize;
+
+                // Collision detection
+                if (fishRight > waveLeft && fishLeft < waveRight) {
+                    if (fishTop < waveTopGap || fishBottom > waveBottomGap) {
+                        endGame();
+                    } else if (!wave.scored && fishLeft > waveRight) {
+                        wave.scored = true;
+                        score++;
+                        document.getElementById('scoreDisplay').textContent = score;
+                        playSound('score');
+                    }
+                }
+            });
+
+            // Update particles
+            particles = particles.map(p => ({
+                ...p,
+                x: p.x + p.vx,
+                y: p.y + p.vy,
+                vy: p.vy + 0.3,
+                life: p.life - 1
+            })).filter(p => p.life > 0);
+
+            // Draw
+            draw();
+
+            // Continue loop
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // End game
+        function endGame() {
+            gameState = 'gameOver';
+            playSound('gameOver');
+            
+            if (score > highScore) {
+                highScore = score;
+            }
+
+            clearInterval(waveSpawnInterval);
+            cancelAnimationFrame(animationId);
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('highScoreFinal').textContent = highScore;
+            document.getElementById('highScoreValue').textContent = highScore;
+            document.getElementById('highScoreStart').style.display = 'block';
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('scoreDisplay').classList.add('hidden');
+            document.getElementById('gameInfo').textContent = '🌊 Guide your fish through the tidal waves using perfect timing!';
+        }
+
+        // Draw function
+        function draw() {
+            // Background gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(1, '#4A90E2');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // Draw waves
+            waves.forEach(wave => {
+                ctx.fillStyle = '#2E86AB';
+                ctx.fillRect(wave.x, 0, 80, wave.gapY);
+                ctx.fillRect(wave.x, wave.gapY + wave.gapSize, 80, CANVAS_HEIGHT);
+                
+                // Wave pattern
+                ctx.strokeStyle = '#1A5F7A';
+                ctx.lineWidth = 3;
+                for (let i = 0; i < 3; i++) {
+                    ctx.beginPath();
+                    ctx.moveTo(wave.x, wave.gapY - i * 15);
+                    ctx.lineTo(wave.x + 80, wave.gapY - i * 15);
+                    ctx.stroke();
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(wave.x, wave.gapY + wave.gapSize + i * 15);
+                    ctx.lineTo(wave.x + 80, wave.gapY + wave.gapSize + i * 15);
+                    ctx.stroke();
+                }
+            });
+
+            // Draw particles
+            particles.forEach(p => {
+                ctx.fillStyle = `rgba(255, 255, 255, ${p.life / 30})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw fish
+            const bounce = Math.sin(Date.now() / 200) * 3;
+            
+            // Fish body
+            ctx.fillStyle = '#FF6B6B';
+            ctx.beginPath();
+            ctx.ellipse(100 + FISH_SIZE/2, fishY + FISH_SIZE/2 + bounce, FISH_SIZE/2, FISH_SIZE/3, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Fish tail
+            ctx.fillStyle = '#FF8787';
+            ctx.beginPath();
+            ctx.moveTo(100, fishY + FISH_SIZE/2 + bounce);
+            ctx.lineTo(100 - 15, fishY + FISH_SIZE/2 - 10 + bounce);
+            ctx.lineTo(100 - 15, fishY + FISH_SIZE/2 + 10 + bounce);
+            ctx.closePath();
+            ctx.fill();
+            
+            // Fish eye
+            ctx.fillStyle = 'white';
+            ctx.beginPath();
+            ctx.arc(100 + FISH_SIZE - 15, fishY + FISH_SIZE/3 + bounce, 6, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'black';
+            ctx.beginPath();
+            ctx.arc(100 + FISH_SIZE - 13, fishY + FISH_SIZE/3 + bounce, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Charge indicator
+            if (inputStartTime && gameState === 'playing') {
+                const barWidth = 100;
+                const barHeight = 10;
+                const barX = 100 + FISH_SIZE / 2 - barWidth / 2;
+                const barY = fishY - 20;
+                
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fillRect(barX, barY, barWidth, barHeight);
+                
+                const chargeColor = chargeLevel < 50 ? '#4CAF50' : chargeLevel < 80 ? '#FFC107' : '#FF5722';
+                ctx.fillStyle = chargeColor;
+                ctx.fillRect(barX, barY, (chargeLevel / MAX_CHARGE) * barWidth, barHeight);
+            }
+        }
+
+        // Initial draw
+        draw();
+    </script>
+</body>
+</html>
